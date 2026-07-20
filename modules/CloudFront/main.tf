@@ -1,7 +1,3 @@
-data "aws_acm_certificate" "nowhere_near_site_cert" {
-  domain = var.acm_cert_domain
-}
-
 resource "aws_cloudfront_origin_access_identity" "cf_origin_access_id" {
   comment = var.cf_origin_access_id_comment
 }

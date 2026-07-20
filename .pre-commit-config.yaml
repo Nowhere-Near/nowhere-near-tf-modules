@@ -3,9 +3,14 @@ repos:
     rev: v1.83.0
     hooks:
       - id: terraform_fmt
-        always_run: true
+        files: '\.tf$'
       - id: terraform_validate
         files: '\.tf$'
+        # pass_filenames: when true, pre-commit will pass the list of changed
+        # filenames to the hook as arguments. The hook can then operate on
+        # specific files rather than scanning the whole repository.
+        # Here it's enabled so terraform_validate receives the modified .tf files.
+        pass_filenames: true
         args:
           - --tf-init-args=-backend=false
   - repo: local
