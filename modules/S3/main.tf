@@ -1,4 +1,3 @@
-# ---- Canonical bucket (create vs existing) ----
 resource "aws_s3_bucket" "bucket" {
   count         = var.is_existing_bucket ? 0 : 1
   bucket        = var.bucket_name
@@ -6,27 +5,23 @@ resource "aws_s3_bucket" "bucket" {
   tags          = var.s3_tags
 }
 
-data "aws_s3_bucket" "bucket" {
-  count  = var.is_existing_bucket ? 1 : 0
-  bucket = var.bucket_name
+resource "aws_s3_bucket_policy" "bucket_policy" {
+  count  = (var.is_policy) ? 1 : 0
+  bucket = local.bucket_id
+  policy = var.s3_bucket_policy
 }
 
-# Single source of truth for refs
-locals {
-  bucket_id   = var.is_existing_bucket ? data.aws_s3_bucket.bucket[0].id : aws_s3_bucket.bucket[0].id
-  bucket_name = var.is_existing_bucket ? data.aws_s3_bucket.bucket[0].bucket : aws_s3_bucket.bucket[0].bucket
-  bucket_arn  = var.is_existing_bucket ? data.aws_s3_bucket.bucket[0].arn : aws_s3_bucket.bucket[0].arn
-}
-
-# ---- Recommended controls ----
 resource "aws_s3_bucket_ownership_controls" "this" {
   count  = var.set_object_ownership ? 1 : 0
   bucket = local.bucket_id
   rule {
     object_ownership = var.object_ownership # "BucketOwnerEnforced" (default), "BucketOwnerPreferred", "ObjectWriter"
   }
+
 }
 
+
+# ---- Public Access Block (optional) prefferably not cause of security reasons, should not be used for public websites without the appreopriate security measures ----)
 resource "aws_s3_bucket_public_access_block" "this" {
   count  = var.enable_public_access_block ? 1 : 0
   bucket = local.bucket_id
@@ -35,6 +30,7 @@ resource "aws_s3_bucket_public_access_block" "this" {
   block_public_policy     = var.block_public_policy
   ignore_public_acls      = var.ignore_public_acls
   restrict_public_buckets = var.restrict_public_buckets
+
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
@@ -49,7 +45,6 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
   }
 }
 
-# ---- Versioning (as you had, using unified ref) ----
 resource "aws_s3_bucket_versioning" "bucket_versioning" {
   count  = var.is_versioning ? 1 : 0
   bucket = local.bucket_id
@@ -61,50 +56,8 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
   count  = length(var.lifecycle_rules) > 0 ? 1 : 0
   bucket = local.bucket_id
 
-  dynamic "rule" {
-    for_each = var.lifecycle_rules
-    content {
-      id     = rule.value.id
-      status = rule.value.status
 
-      dynamic "filter" {
-        for_each = [true]
-        content {
-          prefix = try(rule.value.filter.prefix, null)
-          dynamic "tag" {
-            for_each = try(rule.value.filter.tags, {})
-            content {
-              key   = tag.key
-              value = tag.value
-            }
-          }
-        }
-      }
 
-      dynamic "transition" {
-        for_each = try([rule.value.transition], [])
-        content {
-          days          = try(transition.value.days, null)
-          storage_class = try(transition.value.storage_class, null)
-        }
-      }
-
-      dynamic "expiration" {
-        for_each = try([rule.value.expiration], [])
-        content { days = try(expiration.value.days, null) }
-      }
-
-      dynamic "noncurrent_version_expiration" {
-        for_each = try([rule.value.noncurrent_version_expiration], [])
-        content { noncurrent_days = try(noncurrent_version_expiration.value.noncurrent_days, null) }
-      }
-
-      dynamic "abort_incomplete_multipart_upload" {
-        for_each = try([rule.value.abort_incomplete_multipart_upload], [])
-        content { days_after_initiation = try(abort_incomplete_multipart_upload.value.days_after_initiation, null) }
-      }
-    }
-  }
 }
 
 # ---- CORS (multi-rule; falls back to your single-rule vars) ----
@@ -164,11 +117,4 @@ resource "aws_s3_bucket_logging" "this" {
   bucket        = local.bucket_id
   target_bucket = var.logging_target_bucket
   target_prefix = var.logging_target_prefix
-}
-
-
-resource "aws_s3_bucket_policy" "bucket_policy" {
-  count  = (var.is_policy) ? 1 : 0
-  bucket = local.bucket_id
-  policy = var.s3_bucket_policy
 }

@@ -1,31 +1,4 @@
-data "aws_availability_zones" "available" {
-  state = "available"
-}
-
-locals {
-  azs = length(var.azs) > 0 ? var.azs : data.aws_availability_zones.available.names
-
-  # Build keyed maps for for_each
-  public_subnets = var.create_public_subnets ? {
-    for idx, cidr in var.public_subnet_cidrs :
-    format("%s-public-%02d", var.name, idx + 1) => {
-      cidr = cidr
-      az   = local.azs[idx % length(local.azs)]
-      name = format("%s-public-%s", var.name, local.azs[idx % length(local.azs)])
-    }
-  } : {}
-
-  private_subnets = var.create_private_subnets ? {
-    for idx, cidr in var.private_subnet_cidrs :
-    format("%s-private-%02d", var.name, idx + 1) => {
-      cidr = cidr
-      az   = local.azs[idx % length(local.azs)]
-      name = format("%s-private-%s", var.name, local.azs[idx % length(local.azs)])
-    }
-  } : {}
-}
-
-resource "aws_vpc" "this" {
+resource "aws_vpc" "vpc" {
   count                = var.is_create_vpc ? 1 : 0
   cidr_block           = var.vpc_cidr
   enable_dns_support   = var.enable_dns_support
@@ -39,11 +12,11 @@ resource "aws_vpc" "this" {
 
 # Use created or provided VPC ID
 locals {
-  vpc_id = var.is_create_vpc ? aws_vpc.this[0].id : var.vpc_id
+  vpc_id = var.is_create_vpc ? aws_vpc.vpc[0].id : var.vpc_id
 }
 
 # Internet Gateway (only if asked and we have public subnets)
-resource "aws_internet_gateway" "this" {
+resource "aws_internet_gateway" "internet_gw" {
   count  = var.create_igw && length(local.public_subnets) > 0 ? 1 : 0
   vpc_id = local.vpc_id
 
@@ -77,12 +50,11 @@ resource "aws_route_table" "public" {
   })
 }
 
-# Default route to Internet via IGW
 resource "aws_route" "public_internet_gateway" {
   count                  = var.create_igw && length(local.public_subnets) > 0 ? 1 : 0
   route_table_id         = aws_route_table.public[0].id
   destination_cidr_block = "0.0.0.0/0"
-  gateway_id             = aws_internet_gateway.this[0].id
+  gateway_id             = aws_internet_gateway.internet_gw[0].id
 }
 
 resource "aws_route_table_association" "public" {
@@ -121,10 +93,8 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private[0].id
 }
 
-# ---------- OPTIONAL: Single NAT Gateway for private egress ----------
-# Create only if: asked for NAT, AND have both private and public subnets.
 resource "aws_eip" "nat" {
-  count  = var.create_nat_gateway && length(local.private_subnets) > 0 && length(local.public_subnets) > 0 ? 1 : 0
+  count  = var.create_nat_gateway && local.subnet_exists ? 1 : 0
   domain = "vpc"
 
   tags = merge(var.tags, {
@@ -132,8 +102,8 @@ resource "aws_eip" "nat" {
   })
 }
 
-resource "aws_nat_gateway" "this" {
-  count         = var.create_nat_gateway && length(local.private_subnets) > 0 && length(local.public_subnets) > 0 ? 1 : 0
+resource "aws_nat_gateway" "nat_gw" {
+  count         = var.create_nat_gateway && local.subnet_exists ? 1 : 0
   allocation_id = aws_eip.nat[0].id
   # Place NAT in the lexicographically-first public subnet for determinism
   subnet_id = aws_subnet.public[sort(keys(aws_subnet.public))[0]].id
@@ -147,5 +117,5 @@ resource "aws_route" "private_to_nat" {
   count                  = var.create_nat_gateway && length(local.private_subnets) > 0 ? 1 : 0
   route_table_id         = aws_route_table.private[0].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.this[0].id
+  nat_gateway_id         = aws_nat_gateway.nat_gw[0].id
 }

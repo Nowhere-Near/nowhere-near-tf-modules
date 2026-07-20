@@ -3,12 +3,6 @@ variable "name" {
   type        = string
 }
 
-variable "is_create_vpc" {
-  description = "Whether to create the VPC in this module"
-  type        = bool
-  default     = true
-}
-
 variable "vpc_id" {
   description = "Use an existing VPC ID when is_create_vpc = false"
   type        = string
@@ -111,4 +105,12 @@ variable "route_table_tags" {
   description = "Additional tags for route tables"
   type        = map(string)
   default     = {}
+}
+
+
+
+variable "is_create_vpc" {
+  description = "Whether to create the VPC in this module"
+  type        = bool
+  default     = true
 }

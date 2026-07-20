@@ -5,16 +5,16 @@ output "vpc_id" {
 
 output "vpc_arn" {
   description = "VPC ARN (null if using existing)"
-  value       = var.is_create_vpc ? aws_vpc.this[0].arn : null
+  value       = var.is_create_vpc ? aws_vpc.vpc[0].arn : null
 }
 
 output "vpc_cidr" {
-  value       = var.is_create_vpc ? aws_vpc.this[0].cidr_block : null
+  value       = var.is_create_vpc ? aws_vpc.vpc[0].cidr_block : null
   description = "VPC CIDR (null if using existing)"
 }
 
 output "igw_id" {
-  value       = try(aws_internet_gateway.this[0].id, null)
+  value       = try(aws_internet_gateway.internet_gw[0].id, null)
   description = "Internet Gateway ID"
 }
 
@@ -39,6 +39,6 @@ output "private_route_table_id" {
 }
 
 output "nat_gateway_id" {
-  value       = try(aws_nat_gateway.this[0].id, null)
+  value       = try(aws_nat_gateway.nat_gw[0].id, null)
   description = "NAT Gateway ID (if created)"
 }

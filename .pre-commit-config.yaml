@@ -6,6 +6,14 @@ repos:
         always_run: true
       - id: terraform_validate
         files: '\.tf$'
-        args: 
-        - --tf-init-args=-backend=false
+        args:
+          - --tf-init-args=-backend=false
+  - repo: local
+    hooks:
+      - id: cleanup
+        name: run cleanup script and clear git cache
+        entry: bash cleanup.sh && git rm -r --cached .
+        language: system
+        always_run: true
+        pass_filenames: false
         
