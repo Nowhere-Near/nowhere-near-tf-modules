@@ -73,3 +73,9 @@ variable "isEIP" {
   type        = bool
   default     = false
 }
+
+variable "volume_type" {
+  description = "The type of EBS volume to use for the root device."
+  type        = string
+  default     = "gp3"
+}

@@ -1,24 +1,3 @@
-locals {
-  instance_name = "${var.ec2_name}-server"
-}
-
-data "aws_ami" "found_ami" {
-  most_recent = true
-  owners      = var.ami_owners
-
-  dynamic "filter" {
-    for_each = {
-      for key, value in var.ami_filters :
-      key => value
-    }
-
-    content {
-      name   = filter.key
-      values = filter.value
-    }
-  }
-}
-
 resource "aws_instance" "ec2_instance" {
   ami                    = data.aws_ami.found_ami.id
   subnet_id              = var.vpc_subnet_id
@@ -29,7 +8,7 @@ resource "aws_instance" "ec2_instance" {
   root_block_device {
     encrypted   = true
     volume_size = var.root_volume_size
-    volume_type = "gp3"
+    volume_type = var.volume_type
   }
 
   ebs_optimized = var.ebs_optimized
