@@ -77,19 +77,6 @@ variable "bucket_policy" {
 
 }
 
-# Creation behavior
-variable "force_destroy" {
-  description = "Force destroy the S3 bucket, even if it contains objects"
-  type        = bool
-  default     = false
-}
-
-# Ownership controls
-variable "set_object_ownership" {
-  description = "Set object ownership for the S3 bucket"
-  type        = bool
-  default     = true
-}
 variable "object_ownership" {
   type    = string
   default = "BucketOwnerEnforced"
@@ -99,43 +86,7 @@ variable "object_ownership" {
   }
 }
 
-# Public access block (secure defaults; relax for public website)
-variable "enable_public_access_block" {
-  description = "Enable public access block for the S3 bucket"
-  type        = bool
-  default     = true
 
-}
-variable "block_public_acls" {
-  description = "Block public ACLs for the S3 bucket"
-  type        = bool
-  default     = true
-}
-
-variable "block_public_policy" {
-  description = "Block public policies for the S3 bucket"
-  type        = bool
-  default     = true
-}
-
-variable "ignore_public_acls" {
-  description = "Ignore public ACLs for the S3 bucket"
-  type        = bool
-  default     = true
-}
-
-variable "restrict_public_buckets" {
-  description = "Restrict public buckets for the S3 bucket"
-  type        = bool
-  default     = true
-}
-
-# Default encryption
-variable "enable_sse" {
-  description = "Enable server-side encryption for the S3 bucket"
-  type        = bool
-  default     = true
-}
 variable "sse_algorithm" {
   description = "The server-side encryption algorithm for the S3 bucket"
   type        = string
@@ -154,15 +105,8 @@ variable "sse_bucket_key_enabled" {
   default     = true
 }
 
-# Lifecycle (data-driven)
 variable "lifecycle_rules" {
   description = "List of lifecycle rules for the S3 bucket"
-  # id, status=("Enabled"|"Disabled")
-  # filter: { prefix=string, tags=map(string) }
-  # transition: { days=number, storage_class=string }
-  # expiration: { days=number }
-  # noncurrent_version_expiration: { noncurrent_days=number }
-  # abort_incomplete_multipart_upload: { days_after_initiation=number }
   type = list(object({
     id                                = string
     status                            = string
@@ -187,9 +131,7 @@ variable "cors_rules" {
   }))
   default = []
 }
-# (keep your existing single-rule vars for backwards compatibility)
 
-# Website routing rules (optional)
 variable "web_routing_rules" {
   description = "Website routing rules for the S3 bucket"
   type = list(object({
@@ -205,11 +147,6 @@ variable "web_routing_rules" {
 }
 
 # Access logging
-variable "enable_access_logging" {
-  description = "Enable access logging for the S3 bucket"
-  type        = bool
-  default     = false
-}
 
 variable "logging_target_bucket" {
   description = "Target bucket for access logs"
@@ -238,13 +175,33 @@ variable "s3_versioning_value" {
   }
 }
 
+variable "bucket_namespace" {
+  description = "Namespace for the S3 bucket"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.bucket_namespace == null || contains(["account-regional", "global"], var.bucket_namespace)
+    error_message = "bucket_namespace must be null or one of: account-regional, global."
+  }
+}
+
+variable "bucket_prefix" {
+  description = "Prefix for the S3 bucket name"
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.bucket_prefix == null || (var.bucket_name == null)
+    error_message = "bucket_prefix must be null or bucket_name must be null. It conflicts with bucket_name."
+  }
+}
 
 
-/*
-=========================================================================================================
-=========================================================================================================
-Boolean variables that act as flags to determine the creation of the S3 bucket, access point, and policy
-*/
+# =========================================================================================================
+# Boolean variables that act as flags to determine the creation of the S3 bucket, access point, and policy
+# =========================================================================================================
+
 
 variable "is_existing_bucket" {
   description = "Use an existing S3 bucket"
@@ -282,4 +239,65 @@ variable "is_cors" {
   description = "Enable CORS for the S3 bucket"
   type        = bool
   default     = false
+}
+
+variable "is_object_lock_enabled" {
+  description = "Enable object lock for the S3 bucket"
+  type        = bool
+  default     = false
+}
+
+variable "is_enable_access_logging" {
+  description = "Enable access logging for the S3 bucket"
+  type        = bool
+  default     = false
+}
+
+variable "is_enable_public_access_block" {
+  description = "Enable public access block for the S3 bucket"
+  type        = bool
+  default     = true
+
+}
+variable "is_block_public_acls" {
+  description = "Block public ACLs for the S3 bucket"
+  type        = bool
+  default     = true
+}
+
+variable "is_block_public_policy" {
+  description = "Block public policies for the S3 bucket"
+  type        = bool
+  default     = true
+}
+
+variable "is_ignore_public_acls" {
+  description = "Ignore public ACLs for the S3 bucket"
+  type        = bool
+  default     = true
+}
+
+variable "is_enable_sse" {
+  description = "Enable server-side encryption for the S3 bucket"
+  type        = bool
+  default     = true
+}
+
+variable "is_restrict_public_buckets" {
+  description = "Restrict public buckets for the S3 bucket"
+  type        = bool
+  default     = true
+}
+
+variable "is_force_destroy" {
+  description = "Force destroy the S3 bucket, even if it contains objects"
+  type        = bool
+  default     = false
+}
+
+# Ownership controls
+variable "is_set_object_ownership" {
+  description = "Set object ownership for the S3 bucket"
+  type        = bool
+  default     = true
 }

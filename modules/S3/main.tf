@@ -1,18 +1,21 @@
 resource "aws_s3_bucket" "bucket" {
-  count         = var.is_existing_bucket ? 0 : 1
-  bucket        = var.bucket_name
-  force_destroy = var.force_destroy
-  tags          = var.s3_tags
+  count               = var.is_existing_bucket ? 0 : 1
+  bucket              = var.bucket_name
+  force_destroy       = var.is_force_destroy
+  bucket_namespace    = var.bucket_namespace
+  bucket_prefix       = var.bucket_prefix
+  object_lock_enabled = var.is_object_lock_enabled
+  tags                = var.s3_tags
 }
 
 resource "aws_s3_bucket_policy" "bucket_policy" {
-  count  = (var.is_policy) ? 1 : 0
+  count  = var.is_policy ? 1 : 0
   bucket = local.bucket_id
   policy = var.s3_bucket_policy
 }
 
-resource "aws_s3_bucket_ownership_controls" "this" {
-  count  = var.set_object_ownership ? 1 : 0
+resource "aws_s3_bucket_ownership_controls" "ownership_controls" {
+  count  = var.is_set_object_ownership ? 1 : 0
   bucket = local.bucket_id
   rule {
     object_ownership = var.object_ownership # "BucketOwnerEnforced" (default), "BucketOwnerPreferred", "ObjectWriter"
@@ -21,20 +24,19 @@ resource "aws_s3_bucket_ownership_controls" "this" {
 }
 
 
-# ---- Public Access Block (optional) prefferably not cause of security reasons, should not be used for public websites without the appreopriate security measures ----)
-resource "aws_s3_bucket_public_access_block" "this" {
-  count  = var.enable_public_access_block ? 1 : 0
+resource "aws_s3_bucket_public_access_block" "public_access_block" {
+  count  = var.is_enable_public_access_block ? 1 : 0
   bucket = local.bucket_id
 
-  block_public_acls       = var.block_public_acls
-  block_public_policy     = var.block_public_policy
-  ignore_public_acls      = var.ignore_public_acls
-  restrict_public_buckets = var.restrict_public_buckets
+  block_public_acls       = var.is_block_public_acls
+  block_public_policy     = var.is_block_public_policy
+  ignore_public_acls      = var.is_ignore_public_acls
+  restrict_public_buckets = var.is_restrict_public_buckets
 
 }
 
-resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
-  count  = var.enable_sse ? 1 : 0
+resource "aws_s3_bucket_server_side_encryption_configuration" "server_side_encryption" {
+  count  = var.is_enable_sse ? 1 : 0
   bucket = local.bucket_id
   rule {
     bucket_key_enabled = var.sse_bucket_key_enabled
@@ -51,16 +53,12 @@ resource "aws_s3_bucket_versioning" "bucket_versioning" {
   versioning_configuration { status = var.s3_versioning_value } # "Enabled" or "Suspended"
 }
 
-# ---- Lifecycle (modern resource + data-driven rules) ----
-resource "aws_s3_bucket_lifecycle_configuration" "this" {
+resource "aws_s3_bucket_lifecycle_configuration" "lifecycle_config" {
   count  = length(var.lifecycle_rules) > 0 ? 1 : 0
   bucket = local.bucket_id
 
-
-
 }
 
-# ---- CORS (multi-rule; falls back to your single-rule vars) ----
 resource "aws_s3_bucket_cors_configuration" "cors_config" {
   count  = var.is_cors || length(var.cors_rules) > 0 ? 1 : 0
   bucket = local.bucket_id
@@ -85,7 +83,7 @@ resource "aws_s3_bucket_cors_configuration" "cors_config" {
   }
 }
 
-# ---- Website (unchanged, uses unified ref; added optional routing rules) ----
+
 resource "aws_s3_bucket_website_configuration" "s3_website" {
   count  = var.is_website ? 1 : 0
   bucket = local.bucket_id
@@ -111,9 +109,9 @@ resource "aws_s3_bucket_website_configuration" "s3_website" {
   }
 }
 
-# ---- Access logging (optional) ----
-resource "aws_s3_bucket_logging" "this" {
-  count         = var.enable_access_logging ? 1 : 0
+
+resource "aws_s3_bucket_logging" "access_logging" {
+  count         = var.is_enable_access_logging ? 1 : 0
   bucket        = local.bucket_id
   target_bucket = var.logging_target_bucket
   target_prefix = var.logging_target_prefix
